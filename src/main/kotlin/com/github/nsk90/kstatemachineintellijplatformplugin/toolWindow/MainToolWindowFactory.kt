@@ -1,5 +1,7 @@
 package com.github.nsk90.kstatemachineintellijplatformplugin.toolWindow
 
+import com.github.nsk90.kstatemachineintellijplatformplugin.MyBundle
+import com.github.nsk90.kstatemachineintellijplatformplugin.live.ui.LivePanel
 import com.github.nsk90.kstatemachineintellijplatformplugin.model.StateMachine
 import com.github.nsk90.kstatemachineintellijplatformplugin.psi.Output
 import com.github.nsk90.kstatemachineintellijplatformplugin.psi.PsiElementsParser
@@ -68,6 +70,7 @@ class MainToolWindowFactory : ToolWindowFactory {
             addTab("Structure", treePanel.component)
             addTab("Diagram", diagramPanel.component)
             addTab("Playground", playgroundPanel.component)
+            addTab(MyBundle.message("live.tab"), LivePanel(project, toolWindow.contentManager).component)
             addChangeListener { service.activeTabIndex = selectedIndex }
         }
 

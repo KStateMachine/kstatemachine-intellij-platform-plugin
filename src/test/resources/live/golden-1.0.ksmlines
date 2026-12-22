@@ -1,0 +1,17 @@
+{"t":"header","v":"1.0","appName":"app"}
+{"t":"started","m":"m#1","seq":0,"ts":10,"name":"m","structureHashCode":42,"root":{"id":"m","name":"m","kind":"MACHINE","children":[{"id":"m/a","name":"a","kind":"STATE","initial":true,"transitions":[{"id":"m/a@go","name":"go","event":"SwitchEvent","type":"LOCAL","targets":["m/b"]}]},{"id":"m/b","name":"b","kind":"FINAL"}]}}
+{"t":"complete","m":"m#1","seq":0,"ts":15,"transition":"m@#start","active":["m/a"]}
+{"t":"triggered","m":"m#1","seq":1,"ts":20,"transition":"m/a@go","event":{"type":"SwitchEvent","text":"SwitchEvent"},"targets":["m/b"]}
+{"t":"exited","m":"m#1","seq":2,"ts":21,"state":"m/a","transition":"m/a@go"}
+{"t":"entered","m":"m#1","seq":3,"ts":22,"state":"m/b","transition":"m/a@go","data":"1"}
+{"t":"complete","m":"m#1","seq":4,"ts":23,"transition":"m/a@go","active":["m/b"]}
+{"t":"ignored","m":"m#1","seq":5,"ts":30,"event":{"type":"Other"},"reason":"NO_MATCHING_TRANSITION"}
+{"t":"gap","m":"m#1","fromSeq":6,"toSeq":9,"reason":"BUFFER_OVERFLOW"}
+{"t":"snapshot","m":"m#1","seq":9,"ts":40,"active":["m/b"]}
+{"t":"detached","m":"m#1","reason":"CLOSED"}
+{"t":"hello","v":"1.0","appName":"app","clientVersion":"x"}
+{"t":"welcome","v":"1.0","serverName":"plugin"}
+{"t":"reject","reason":"version","supported":"1.x","hint":"update"}
+{"t":"gap","m":"m#1","fromSeq":1,"toSeq":9,"reason":"NOT_CONNECTED"}
+{"t":"detached","m":"m#1","reason":"MACHINE_RELEASED"}
+{"t":"snapshot","m":"m#1","seq":12,"ts":50,"active":[],"stopped":true}

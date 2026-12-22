@@ -91,6 +91,11 @@
                     key="toolwindow.stripe.KStateMachine"/>
         <codeInsight.lineMarkerProvider language="kotlin"
                                         implementationClass="com.github.nsk90.kstatemachineintellijplatformplugin.psi.StateMachineLineMarkerProvider"/>
+        <postStartupActivity implementation="com.github.nsk90.kstatemachineintellijplatformplugin.live.LiveInspectorStartup"/>
+        <applicationConfigurable parentId="tools"
+                                 instance="com.github.nsk90.kstatemachineintellijplatformplugin.live.LiveInspectorConfigurable"
+                                 id="com.github.nsk90.kstatemachineintellijplatformplugin.live"
+                                 key="live.settings.title"/>
     </extensions>
 
     <!-- The parser is PSI-only (no K1 binding-context APIs) so it works in

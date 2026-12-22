@@ -1,0 +1,10 @@
+{"t":"header","v":"1.0","appName":"fixture"}
+{"t":"started","m":"child#1","seq":0,"ts":108364,"name":"child","structureHashCode":-319270199,"root":{"id":"traffic/child","name":"child","kind":"MACHINE","children":[{"id":"traffic/child/c2","name":"c2","kind":"STATE"},{"id":"traffic/child/c1","name":"c1","kind":"STATE","initial":true,"transitions":[{"id":"traffic/child/c1@next","name":"next","event":"SwitchEvent","type":"LOCAL","targets":["traffic/child/c2"]}]}]}}
+{"t":"entered","m":"child#1","seq":1,"ts":108464,"state":"traffic/child","transition":"traffic/child@#start"}
+{"t":"triggered","m":"child#1","seq":2,"ts":108543,"transition":"traffic/child@#start","event":{"type":"StartEventImpl","text":"ru.nsk.kstatemachine.event.StartEventImpl@4c13c808"},"targets":["traffic/child"]}
+{"t":"entered","m":"child#1","seq":3,"ts":108623,"state":"traffic/child/c1","transition":"traffic/child@#start"}
+{"t":"complete","m":"child#1","seq":4,"ts":108672,"transition":"traffic/child@#start","active":["traffic/child/c1"]}
+{"t":"triggered","m":"child#1","seq":5,"ts":108819,"transition":"traffic/child/c1@next","event":{"type":"SwitchEvent","text":"ru.nsk.kstatemachine.SwitchEvent@677a40b0"},"targets":["traffic/child/c2"]}
+{"t":"exited","m":"child#1","seq":6,"ts":108887,"state":"traffic/child/c1","transition":"traffic/child/c1@next"}
+{"t":"entered","m":"child#1","seq":7,"ts":108947,"state":"traffic/child/c2","transition":"traffic/child/c1@next"}
+{"t":"complete","m":"child#1","seq":8,"ts":108998,"transition":"traffic/child/c1@next","active":["traffic/child/c2"]}
