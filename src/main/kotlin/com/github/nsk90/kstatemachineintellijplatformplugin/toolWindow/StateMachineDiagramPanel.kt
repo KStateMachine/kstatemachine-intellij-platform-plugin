@@ -4,6 +4,7 @@ import com.github.nsk90.kstatemachineintellijplatformplugin.model.StateMachine
 import com.github.nsk90.kstatemachineintellijplatformplugin.psi.DiagramSyntax
 import com.github.nsk90.kstatemachineintellijplatformplugin.psi.PlantUmlGenerator
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
@@ -28,7 +29,7 @@ private const val ORTHO_LINES_PREF_KEY = "ksm.diagram.linetype.ortho"
 private const val PLANTUML_CARD = "plantuml"
 private const val MERMAID_CARD = "mermaid"
 
-class StateMachineDiagramPanel(private val project: Project) {
+class StateMachineDiagramPanel(private val project: Project) : Disposable {
 
     // --- Rendering surfaces (both JCEF-backed: TeaVM PlantUML + Viz.js, and Mermaid) ---
     private val plantUmlRenderer = PlantUmlJsRenderer()
@@ -166,15 +167,7 @@ class StateMachineDiagramPanel(private val project: Project) {
         ApplicationManager.getApplication().invokeLater {
             showPlaceholder("Open a Kotlin file with a state machine to start")
         }
-        // Remove the global AWT mouse listeners when this panel is removed from
-        // the Swing hierarchy (tool window closed / project closed).
         rootPanel.addHierarchyListener { e ->
-            if (e.changeFlags and java.awt.event.HierarchyEvent.DISPLAYABILITY_CHANGED.toLong() != 0L
-                && !rootPanel.isDisplayable
-            ) {
-                plantUmlRenderer.dispose()
-                mermaidRenderer.dispose()
-            }
             // Flush a render deferred while the Diagram tab was hidden.
             if (e.changeFlags and java.awt.event.HierarchyEvent.SHOWING_CHANGED.toLong() != 0L
                 && rootPanel.isShowing && browserRenderPending
@@ -184,6 +177,19 @@ class StateMachineDiagramPanel(private val project: Project) {
                 }
             }
         }
+    }
+
+    /**
+     * Releases the JCEF browsers and their global AWT mouse listeners. Tied to
+     * the tool window's lifetime via [com.intellij.openapi.util.Disposer] —
+     * NOT to Swing displayability: the tool window UI is detached and
+     * re-attached (hide/show, float/dock, moving it to another side) while this
+     * panel lives on, and disposing on that left the Diagram tab permanently
+     * blank until the IDE was restarted.
+     */
+    override fun dispose() {
+        plantUmlRenderer.dispose()
+        mermaidRenderer.dispose()
     }
 
     fun showPlaceholder(message: String) {

@@ -2,6 +2,7 @@ package com.github.nsk90.kstatemachineintellijplatformplugin.toolWindow
 
 import com.github.nsk90.kstatemachineintellijplatformplugin.psi.DiagramSyntax
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.IdeBorderFactory
@@ -37,10 +38,16 @@ private const val MERMAID_CARD = "mermaid"
  *
  * Both renderers are now JCEF-based (TeaVM PlantUML + Viz.js, and Mermaid).
  */
-class PlantUmlPlaygroundPanel {
+class PlantUmlPlaygroundPanel : Disposable {
 
     private val plantUmlRenderer = PlantUmlJsRenderer()
     private val mermaidRenderer = MermaidRenderer()
+
+    /** Releases the JCEF browsers and their global AWT mouse listeners with the tool window. */
+    override fun dispose() {
+        plantUmlRenderer.dispose()
+        mermaidRenderer.dispose()
+    }
 
     private val imageCards = CardLayout()
     private val imageArea = JPanel(imageCards).apply {

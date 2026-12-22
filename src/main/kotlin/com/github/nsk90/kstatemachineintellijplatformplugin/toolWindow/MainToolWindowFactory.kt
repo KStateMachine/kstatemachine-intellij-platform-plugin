@@ -93,6 +93,8 @@ class MainToolWindowFactory : ToolWindowFactory {
         Disposer.register(toolWindow.contentManager) {
             toolWindowWorkingScope.cancel()
         }
+        Disposer.register(toolWindow.contentManager, diagramPanel)
+        Disposer.register(toolWindow.contentManager, playgroundPanel)
 
         // FileSwitchService only fires on tab CHANGES; when the tool window
         // first opens, the editor already has a file selected and no switch
