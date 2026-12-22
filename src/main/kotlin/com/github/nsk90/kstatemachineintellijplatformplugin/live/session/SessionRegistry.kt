@@ -14,10 +14,14 @@ import ru.nsk.kstatemachine.trace.format.*
  * transition.
  *
  * @param maxActionsPerMachine log entries kept per machine, older ones are dropped
+ * @param maxEndedMachinesPerSession machines whose trace ended (destroyed or detached) kept per session; when more
+ * end, the ones that ended first are removed, as by [removeMachine]. Apps that create many short-lived machines
+ * would otherwise grow a session without limit.
  * @param onChanged called after every change, outside the lock, on the thread that made the change
  */
 class SessionRegistry(
     private val maxActionsPerMachine: () -> Int = { DEFAULT_MAX_ACTIONS },
+    private val maxEndedMachinesPerSession: () -> Int = { DEFAULT_MAX_ENDED_MACHINES },
     private val onChanged: () -> Unit = {},
 ) {
     private val lock = Any()
@@ -56,7 +60,9 @@ class SessionRegistry(
         if (lines.isEmpty()) return
         synchronized(lock) {
             val session = sessions[sessionId] ?: return
-            lines.forEach { session.onLine(it, maxActionsPerMachine()) }
+            val maxActions = maxActionsPerMachine()
+            val maxEnded = maxEndedMachinesPerSession()
+            lines.forEach { session.onLine(it, maxActions, maxEnded) }
         }
         onChanged()
     }
@@ -130,28 +136,65 @@ class SessionRegistry(
         val records = ArrayDeque<TraceRecord>()
         var recordsDropped = false
 
-        fun onLine(line: DecodedLine, maxActions: Int) {
+        /** Ids of composed machine leaves in the structures of the machines, to the machines that have them */
+        private val machineLeafOwners = HashMap<String, MutableList<String>>()
+
+        /** Machines whose trace ended, in the order they ended */
+        private val ended = ArrayDeque<String>()
+
+        fun onLine(line: DecodedLine, maxActions: Int, maxEnded: Int) {
             when (line) {
-                is DecodedLine.Record -> onRecord(line.record, maxActions)
+                is DecodedLine.Record -> onRecord(line.record, maxActions, maxEnded)
                 is DecodedLine.Unknown -> addMarker(Marker(MarkerKind.UNKNOWN_RECORD, "Unknown record type '${line.type}'"))
                 is DecodedLine.Malformed -> addMarker(Marker(MarkerKind.MALFORMED, "Unreadable line: ${line.error}"))
             }
         }
 
-        private fun onRecord(record: TraceRecord, maxActions: Int) {
+        private fun onRecord(record: TraceRecord, maxActions: Int, maxEnded: Int) {
             val machineId = machineIdOf(record) ?: run {
                 addMarker(Marker(MarkerKind.MALFORMED, "Unexpected ${record::class.simpleName} in the trace"))
                 return
             }
             keep(record)
-            machines.getOrPut(machineId) { MachineState(machineId) }.onRecord(record, maxActions)
+            val machine = machines.getOrPut(machineId) { MachineState(machineId) }
+            val startedBefore = machine.started
+            val endedBefore = machine.isEnded
+            machine.onRecord(record, maxActions)
+            if (machine.started !== startedBefore) {
+                removeMachineLeaves(machineId, startedBefore)
+                machine.started?.root?.children?.forEach { addMachineLeaves(machineId, it) }
+            }
+            if (!endedBefore && machine.isEnded) {
+                ended.addLast(machineId)
+                while (ended.size > maxEnded) removeMachine(ended.first())
+            }
         }
 
         fun removeMachine(machineId: String): Boolean {
-            if (machines[machineId]?.isEnded != true) return false
+            val machine = machines[machineId]
+            if (machine?.isEnded != true) return false
             machines.remove(machineId)
+            ended.remove(machineId)
+            removeMachineLeaves(machineId, machine.started)
             records.removeAll { machineIdOf(it) == machineId }
             return true
+        }
+
+        private fun addMachineLeaves(machineId: String, node: StateNodeRecord) {
+            if (node.kind == MACHINE_KIND) machineLeafOwners.getOrPut(node.id) { ArrayList(1) } += machineId
+            node.children.forEach { addMachineLeaves(machineId, it) }
+        }
+
+        private fun removeMachineLeaves(machineId: String, started: StartedRecord?) {
+            started?.root?.children?.forEach { removeMachineLeaves(machineId, it) }
+        }
+
+        private fun removeMachineLeaves(machineId: String, node: StateNodeRecord) {
+            if (node.kind == MACHINE_KIND) {
+                val owners = machineLeafOwners[node.id]
+                if (owners != null && owners.remove(machineId) && owners.isEmpty()) machineLeafOwners.remove(node.id)
+            }
+            node.children.forEach { removeMachineLeaves(machineId, it) }
         }
 
         private fun machineIdOf(record: TraceRecord): String? = when (record) {
@@ -191,13 +234,8 @@ class SessionRegistry(
         /** The machine whose structure has the root of [machine] as a composed machine leaf */
         private fun parentOf(machine: MachineState): String? {
             val rootId = machine.started?.root?.id ?: return null
-            return machines.values.firstOrNull { other ->
-                other !== machine && other.started?.root?.children?.any { it.containsMachineLeaf(rootId) } == true
-            }?.id
+            return machineLeafOwners[rootId]?.firstOrNull { it != machine.id }
         }
-
-        private fun StateNodeRecord.containsMachineLeaf(id: String): Boolean =
-            (this.id == id && kind == MACHINE_KIND) || children.any { it.containsMachineLeaf(id) }
     }
 
     private class MachineState(val id: String) {
@@ -440,6 +478,7 @@ class SessionRegistry(
 
     companion object {
         const val DEFAULT_MAX_ACTIONS = 10_000
+        const val DEFAULT_MAX_ENDED_MACHINES = 100
         const val DEFAULT_APP_TITLE = "App"
         private const val MAX_SESSION_RECORDS = 100_000
         private const val MAX_SESSION_MARKERS = 1_000

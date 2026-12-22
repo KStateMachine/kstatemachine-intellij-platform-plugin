@@ -15,6 +15,9 @@ class LiveInspectorSettings : SimplePersistentStateComponent<LiveInspectorSettin
 
         /** Log entries kept per machine */
         var maxActions by property(SessionRegistry.DEFAULT_MAX_ACTIONS)
+
+        /** Destroyed or detached machines kept per session, the ones that ended first are removed */
+        var maxEndedMachines by property(SessionRegistry.DEFAULT_MAX_ENDED_MACHINES)
     }
 
     companion object {

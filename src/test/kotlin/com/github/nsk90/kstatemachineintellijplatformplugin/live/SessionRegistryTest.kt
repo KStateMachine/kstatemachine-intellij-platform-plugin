@@ -103,6 +103,38 @@ class SessionRegistryTest {
     }
 
     @Test
+    fun `a composed machine started first is linked when the outer machine starts, and unlinked when it is removed`() {
+        val id = registry.openLiveSession(hello)
+        registry.onLines(id, decode(fixtureBody("child.ksmtrace").take(3).map { it.replace("child#1", "child#2") }))
+        registry.session(id)!!.machine("child#2").parentId shouldBe null
+
+        registry.onLines(id, decode(fixtureBody("traffic.ksmtrace"))) // started, restarted, destroyed
+        registry.session(id)!!.machine("child#2").parentId shouldBe "traffic#1"
+
+        registry.removeMachine(id, "traffic#1") shouldBe true
+        registry.session(id)!!.machine("child#2").parentId shouldBe null
+    }
+
+    @Test
+    fun `ended machines above the limit are removed, the ones that ended first`() {
+        val small = SessionRegistry(maxEndedMachinesPerSession = { 2 })
+        val id = small.openLiveSession(hello)
+        fun ignored(m: String) = """{"t":"ignored","m":"$m","seq":0,"ts":1,"event":{"type":"E"},"reason":"NO_MATCHING_TRANSITION"}"""
+        fun destroyed(m: String) = """{"t":"destroyed","m":"$m","seq":1,"ts":2}"""
+        small.onLines(id, decode(listOf(
+            ignored("a#1"), ignored("b#2"), ignored("c#3"), ignored("running#4"),
+            destroyed("b#2"), destroyed("a#1"), """{"t":"detached","m":"c#3","reason":"TRACER_FAILED"}""",
+        )))
+        small.session(id)!!.machines.map { it.id } shouldBe listOf("a#1", "c#3", "running#4")
+        small.traceOf(id)!!.drop(1).map { (it as? MachineRecord)?.m ?: (it as DetachedRecord).m }.distinct() shouldBe
+            listOf("a#1", "c#3", "running#4")
+
+        small.removeMachine(id, "a#1") shouldBe true // a manual removal frees a place
+        small.onLines(id, decode(listOf(ignored("d#5"), destroyed("d#5"))))
+        small.session(id)!!.machines.map { it.id } shouldBe listOf("c#3", "running#4", "d#5")
+    }
+
+    @Test
     fun `a viewer connecting late gets started, gap and snapshot without extra markers`() {
         val started = fixtureBody("traffic.ksmtrace").first()
         val machine = sessionOf(

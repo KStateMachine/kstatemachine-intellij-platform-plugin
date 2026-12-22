@@ -31,7 +31,11 @@ class LiveInspectorService : Disposable {
     private val settings get() = LiveInspectorSettings.getInstance()
     private val notifyScheduled = AtomicBoolean()
 
-    val registry = SessionRegistry(maxActionsPerMachine = { settings.state.maxActions }, onChanged = ::scheduleNotify)
+    val registry = SessionRegistry(
+        maxActionsPerMachine = { settings.state.maxActions },
+        maxEndedMachinesPerSession = { settings.state.maxEndedMachines },
+        onChanged = ::scheduleNotify,
+    )
 
     @Volatile
     var status: ServerStatus = ServerStatus.Stopped

@@ -25,6 +25,11 @@ class LiveInspectorConfigurable : BoundConfigurable(MyBundle.message("live.setti
         row(MyBundle.message("live.settings.maxActions")) {
             intTextField(100..1_000_000).bindIntText(state::maxActions)
         }
+        row(MyBundle.message("live.settings.maxEndedMachines")) {
+            intTextField(0..10_000)
+                .bindIntText(state::maxEndedMachines)
+                .comment(MyBundle.message("live.settings.maxEndedMachines.comment"))
+        }
     }
 
     override fun apply() {
