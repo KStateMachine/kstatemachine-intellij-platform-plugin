@@ -120,4 +120,11 @@ class LivePanelTest : BasePlatformTestCase() {
         table.rowSelectionAllowed shouldBe true
         table.columnSelectionAllowed shouldBe false
     }
+
+    fun `test the middle area switches between the log and the graph`() {
+        val panel = panel()
+        panel.shownView shouldBe LivePanel.View.LOG
+        panel.showView(LivePanel.View.GRAPH)
+        panel.shownView shouldBe LivePanel.View.GRAPH
+    }
 }

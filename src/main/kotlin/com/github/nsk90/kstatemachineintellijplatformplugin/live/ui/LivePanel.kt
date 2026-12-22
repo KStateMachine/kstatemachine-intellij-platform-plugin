@@ -9,6 +9,7 @@ import com.github.nsk90.kstatemachineintellijplatformplugin.live.session.*
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.*
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
@@ -27,6 +28,7 @@ import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBLabel
+import com.intellij.ui.components.JBPanelWithEmptyText
 import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.table.JBTable
 import com.intellij.ui.treeStructure.Tree
@@ -34,6 +36,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.tree.TreeUtil
 import org.jetbrains.annotations.TestOnly
 import java.awt.BorderLayout
+import java.awt.CardLayout
 import java.awt.Component
 import javax.swing.JComponent
 import javax.swing.JPanel
@@ -47,8 +50,8 @@ import javax.swing.tree.TreePath
 import javax.swing.tree.TreeSelectionModel
 
 /**
- * The Live tab: sessions (connected apps and opened trace files) with their machines on top, the log of the
- * selected machine below it, and details of the selected log entry at the bottom. Text only.
+ * The Live tab: sessions (connected apps and opened trace files) with their machines on top, below it the selected
+ * machine either as a graph or as its log with details of the selected log entry.
  */
 class LivePanel(private val project: Project, parentDisposable: Disposable) {
     private val service = LiveInspectorService.getInstance()
@@ -102,16 +105,42 @@ class LivePanel(private val project: Project, parentDisposable: Disposable) {
     private var shownLog: MachineLog? = null
     private var updatingSelection = false
 
+    /** What the middle area shows: the graph of the selected machine or its log */
+    internal enum class View { GRAPH, LOG }
+
+    private var view = View.LOG
+    private val viewCards = CardLayout()
+
+    /** Place for the graph of the selected machine, the renderer is not there yet */
+    private val graph = JBPanelWithEmptyText().apply {
+        emptyText.text = MyBundle.message("live.graph.empty")
+    }
+
+    /** The log with the details of the selected entry below it */
+    private val logAndDetails = OnePixelSplitter(true, 0.7f).apply {
+        firstComponent = ScrollPaneFactory.createScrollPane(logTable)
+        secondComponent = ScrollPaneFactory.createScrollPane(details)
+    }
+
+    private val viewPanel = JPanel(viewCards).apply {
+        add(graph, View.GRAPH.name)
+        add(logAndDetails, View.LOG.name)
+    }
+
     val component: JComponent
 
     init {
-        val logAndDetails = OnePixelSplitter(true, 0.7f).apply {
-            firstComponent = ScrollPaneFactory.createScrollPane(logTable)
-            secondComponent = ScrollPaneFactory.createScrollPane(details)
+        viewCards.show(viewPanel, view.name)
+        val viewSwitch = ActionManager.getInstance()
+            .createActionToolbar("KStateMachineLiveView", createViewActions(), true)
+        viewSwitch.targetComponent = viewPanel
+        val middle = JPanel(BorderLayout()).apply {
+            add(viewSwitch.component, BorderLayout.NORTH)
+            add(viewPanel, BorderLayout.CENTER)
         }
         val content = OnePixelSplitter(true, 0.3f).apply {
             firstComponent = ScrollPaneFactory.createScrollPane(tree)
-            secondComponent = logAndDetails
+            secondComponent = middle
         }
         val toolbar = ActionManager.getInstance().createActionToolbar("KStateMachineLive", createActions(), true)
         toolbar.targetComponent = tree
@@ -510,6 +539,34 @@ class LivePanel(private val project: Project, parentDisposable: Disposable) {
         is MachineItem -> item.machine.isEnded()
         else -> false
     }
+
+    // ---- graph / log switch ----
+
+    private fun createViewActions() = DefaultActionGroup().apply {
+        add(viewAction(View.GRAPH, "live.view.graph", AllIcons.FileTypes.Diagram))
+        add(viewAction(View.LOG, "live.view.log", AllIcons.Actions.ListFiles))
+    }
+
+    private fun viewAction(target: View, textKey: String, icon: javax.swing.Icon) =
+        object : DumbAwareToggleAction(MyBundle.message(textKey), null, icon) {
+            override fun isSelected(e: AnActionEvent) = view == target
+            override fun setSelected(e: AnActionEvent, state: Boolean) {
+                if (state) showView(target)
+            }
+            override fun update(e: AnActionEvent) {
+                super.update(e)
+                e.presentation.putClientProperty(ActionUtil.SHOW_TEXT_IN_TOOLBAR, true)
+            }
+            override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        }
+
+    internal fun showView(target: View) {
+        view = target
+        viewCards.show(viewPanel, target.name)
+    }
+
+    internal val shownView: View
+        @TestOnly get() = view
 
     // ---- toolbar ----
 
