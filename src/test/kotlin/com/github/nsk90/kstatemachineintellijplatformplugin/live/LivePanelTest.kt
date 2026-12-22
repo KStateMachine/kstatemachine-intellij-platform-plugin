@@ -55,6 +55,42 @@ class LivePanelTest : BasePlatformTestCase() {
         table.getValueAt(2, 3) shouldBe "idle → editing  (open, via route)"
     }
 
+    fun `test records coming while the mouse selects an entry do not take the selection away`() {
+        val lines = decode(fixtureBody("demo-document.ksmtrace"))
+        registry.onLines(sessionId, lines.take(20))
+        val panel = panel()
+        val table = panel.logTableForTests
+        // a mouse press selects the row while the selection is adjusting, until the button is released
+        table.selectionModel.valueIsAdjusting = true
+        table.setRowSelectionInterval(2, 2)
+        registry.onLines(sessionId, lines.drop(20).take(10))
+        panel.refresh()
+        table.selectedRow shouldBe 2
+
+        table.selectionModel.valueIsAdjusting = false // released: the log catches up, the entry stays selected
+        table.rowCount shouldBe registry.machineLog(sessionId, "document#1")!!.entries.size
+        table.selectedRow shouldBe 2
+        registry.onLines(sessionId, lines.drop(30))
+        panel.refresh()
+        table.selectedRow shouldBe 2
+        panel.detailsText shouldContain "Records:"
+    }
+
+    fun `test the details stay where the user scrolled them when records come, another entry starts from the top`() {
+        val lines = decode(fixtureBody("demo-document.ksmtrace"))
+        registry.onLines(sessionId, lines.take(20))
+        val panel = panel()
+        val table = panel.logTableForTests
+        table.setRowSelectionInterval(2, 2)
+        panel.detailsArea.caretPosition = 10 // the user moved down in the details
+        registry.onLines(sessionId, lines.drop(20))
+        panel.refresh()
+        panel.detailsArea.caretPosition shouldBe 10
+
+        table.setRowSelectionInterval(3, 3)
+        panel.detailsArea.caretPosition shouldBe 0
+    }
+
     private fun ignored(machineId: String, seq: Int) = decode(listOf(
         """{"t":"ignored","m":"$machineId","seq":$seq,"ts":1,"event":{"type":"E"},"reason":"NO_MATCHING_TRANSITION"}"""
     ))

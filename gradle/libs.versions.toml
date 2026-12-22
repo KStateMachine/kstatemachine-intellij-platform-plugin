@@ -6,7 +6,7 @@ kotlin = "2.5.0"
 kover = "0.9.11"
 qodana = "2026.3.2"
 # live inspector
-kstatemachine = "0.40.0"
+kstatemachine = "0.41.0"
 javaWebSocket = "1.6.0"
 # test deps
 kotest = "6.2.7"

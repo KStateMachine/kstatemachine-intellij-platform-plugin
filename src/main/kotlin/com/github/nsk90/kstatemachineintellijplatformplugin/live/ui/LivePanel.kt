@@ -38,12 +38,14 @@ import org.jetbrains.annotations.TestOnly
 import java.awt.BorderLayout
 import java.awt.CardLayout
 import java.awt.Component
+import java.awt.Rectangle
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JTable
 import javax.swing.JTree
 import javax.swing.ListSelectionModel
 import javax.swing.table.AbstractTableModel
+import javax.swing.text.DefaultCaret
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.tree.TreePath
@@ -97,7 +99,12 @@ class LivePanel(private val project: Project, parentDisposable: Disposable) {
         isEditable = false
         lineWrap = false
         border = JBUI.Borders.empty(4)
+        // new text does not move the caret, so the pane stays scrolled where the user left it, see refreshDetails
+        (caret as? DefaultCaret)?.updatePolicy = DefaultCaret.NEVER_UPDATE
     }
+
+    /** What the details pane shows: a log entry (by its index in the whole log) or a machine, see refreshDetails */
+    private var shownDetails: Any? = null
 
     /** Scroll to new log entries as they come; turned off by selecting an entry */
     private var follow = true
@@ -162,8 +169,11 @@ class LivePanel(private val project: Project, parentDisposable: Disposable) {
             refreshLog(force = true)
         }
         logTable.selectionModel.addListSelectionListener { event ->
-            if (event.valueIsAdjusting || updatingSelection) return@addListSelectionListener
+            if (updatingSelection) return@addListSelectionListener
+            // also while the mouse button is still pressed, so records coming meanwhile do not scroll away
             if (logTable.selectedRow >= 0) follow = false
+            if (event.valueIsAdjusting) return@addListSelectionListener
+            refreshLog(force = false) // records that came while the mouse button was pressed
             refreshDetails()
         }
 
@@ -329,6 +339,8 @@ class LivePanel(private val project: Project, parentDisposable: Disposable) {
             return
         }
         if (!force && shownLog?.version == machine.logVersion) return
+        // the user is selecting an entry with the mouse: wait until the button is released
+        if (!force && logTable.selectionModel.valueIsAdjusting) return
         val log = registry.machineLog(key.sessionId, key.machineId) ?: return
         val previous = shownLog
         // keep the selected entry selected, entries may be dropped from the front
@@ -356,13 +368,24 @@ class LivePanel(private val project: Project, parentDisposable: Disposable) {
         val machine = selectedMachineView()
         val text = LiveLogText.forMachine(machine)
         val row = logTable.selectedRow
-        details.text = when {
+        val newText = when {
             machine == null -> ""
             row >= 0 -> text.details(logModel.entry(row))
             else -> "${machine.name ?: machine.id}: ${LiveLogText.machineStatus(machine, selectedMachineItem()?.appDisconnected == true)}\n" +
                     "Active: ${text.leaves(machine.active)}"
         }
-        details.caretPosition = 0
+        val shown = when {
+            machine == null -> null
+            row >= 0 -> selectedMachine to (shownLog?.firstIndex ?: 0) + row
+            else -> selectedMachine
+        }
+        if (newText != details.text) details.text = newText
+        // the same entry or machine with new records keeps its scroll position, another one is shown from the top
+        if (shown != shownDetails) {
+            shownDetails = shown
+            details.caretPosition = 0
+            details.scrollRectToVisible(Rectangle(0, 0, 1, 1))
+        }
     }
 
     private class LogTableModel : AbstractTableModel() {
@@ -477,6 +500,9 @@ class LivePanel(private val project: Project, parentDisposable: Disposable) {
 
     internal val detailsText: String
         @TestOnly get() = details.text
+
+    internal val detailsArea: JBTextArea
+        @TestOnly get() = details
 
     @TestOnly
     internal fun collapseSession(title: String) {
