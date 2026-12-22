@@ -32,11 +32,6 @@ kotlin {
 // Configure project's dependencies
 repositories {
     mavenCentral()
-    // Unreleased KStateMachine artifacts published from the library repo with `publishToMavenLocal`, until the
-    // trace format is released. Only the library group is resolved from here. CI does not have them yet.
-    mavenLocal {
-        content { includeGroup("io.github.nsk90") }
-    }
 
     // IntelliJ Platform Gradle Plugin Repositories Extension - read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-repositories-extension.html
     intellijPlatform {
