@@ -125,13 +125,26 @@ class StateMachineDiagramPanel(private val project: Project) {
     var currentSyntax: DiagramSyntax = loadPersistedSyntax()
         private set
 
-    /** SVG markup from the last PlantUML render — used by the Export action. */
-    val currentPlantUmlSvg: String? get() = plantUmlRenderer.currentSvg
+    /**
+     * SVG markup from the last PlantUML render — used by the Export action.
+     * Null while a browser render is deferred, so Export never saves the
+     * previous machine's diagram under the newly selected machine.
+     */
+    val currentPlantUmlSvg: String? get() = if (browserRenderPending) null else plantUmlRenderer.currentSvg
 
     /** SVG markup from the last Mermaid render — used by the Export action. */
-    val currentMermaidSvg: String? get() = mermaidRenderer.currentSvg
+    val currentMermaidSvg: String? get() = if (browserRenderPending) null else mermaidRenderer.currentSvg
 
     private var lastRenderedSource: String? = null
+
+    // True when the diagram source changed while this panel was hidden and the
+    // browser has not been reloaded yet. Loading a JCEF page while the panel
+    // is hidden (e.g. the user clicks a node of another machine in the
+    // Structure tab, which syncs the machine dropdown here) can take focus
+    // away from the tree in the middle of its mouse-press handling, so that
+    // click leaves the node unselected. We defer the load until the panel is shown.
+    @Volatile
+    private var browserRenderPending = false
 
     @Volatile
     private var currentMachines: List<StateMachine> = emptyList()
@@ -162,10 +175,19 @@ class StateMachineDiagramPanel(private val project: Project) {
                 plantUmlRenderer.dispose()
                 mermaidRenderer.dispose()
             }
+            // Flush a render deferred while the Diagram tab was hidden.
+            if (e.changeFlags and java.awt.event.HierarchyEvent.SHOWING_CHANGED.toLong() != 0L
+                && rootPanel.isShowing && browserRenderPending
+            ) {
+                ApplicationManager.getApplication().invokeLater {
+                    if (browserRenderPending && rootPanel.isShowing) renderSelected()
+                }
+            }
         }
     }
 
     fun showPlaceholder(message: String) {
+        browserRenderPending = false
         currentMachines = emptyList()
         rebuildSelector(emptyList())
         currentPlantUml = null
@@ -266,7 +288,15 @@ class StateMachineDiagramPanel(private val project: Project) {
         currentPlantUml = source
         updateSourceArea(source)
 
-        if (source == lastRenderedSource) return
+        if (source == lastRenderedSource) {
+            browserRenderPending = false
+            return
+        }
+        if (!rootPanel.isShowing) {
+            browserRenderPending = true
+            return
+        }
+        browserRenderPending = false
         lastRenderedSource = source
 
         when (currentSyntax) {
