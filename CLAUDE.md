@@ -56,9 +56,6 @@ The plugin has four layers:
   startup inside an obfuscated `com.intellij.modules.ultimate` post-startup activity
   ("Cannot find suitable constructor for class Z.Z.Z.Z.Z"), which fails all 115 tests. Not our
   bug, and not a runtime problem — only the test harness. Recheck on the next patch release.
-- While 2026.3 is EAP-only, `pluginVerification.ides.recommended()` resolves released IDEs only and
-  would skip the 263 branch entirely, so `build.gradle.kts` adds a `select {}` for the latest 263
-  EAP. Remove that block once 2026.3 ships.
 - Platform version and build range live in `gradle.properties` (`platformVersion`, `pluginSinceBuild`, `pluginUntilBuild`).
   When bumping them, also update the compatibility badge and "Compatibility" line in README.md.
 - Declared plugin dependencies: `com.intellij.modules.platform`, `com.intellij.java`, `org.jetbrains.kotlin`

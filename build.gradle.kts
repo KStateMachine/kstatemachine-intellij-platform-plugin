@@ -1,8 +1,7 @@
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.changelog.markdownToHTML
-import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
-import org.jetbrains.intellij.platform.gradle.models.ProductRelease
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     id("java") // Java support
@@ -19,6 +18,14 @@ version = providers.gradleProperty("pluginVersion").get()
 // Set the JVM language level used to build the project.
 kotlin {
     jvmToolchain(21)
+    compilerOptions {
+        // The plugin runs on the IDE's bundled Kotlin stdlib (kotlin.stdlib.default.dependency=false),
+        // which is older than our compiler. Kotlin 2.5 otherwise emits calls to stdlib classes such as
+        // kotlin.internal.ThrowNoWhenBranchMatchedExceptionKt that 2026.2/2026.3 lack, failing at runtime
+        // (verifyPlugin reports them as unresolved). Raise these with the minimum supported IDE's stdlib.
+        apiVersion.set(KotlinVersion.KOTLIN_2_4)
+        languageVersion.set(KotlinVersion.KOTLIN_2_4)
+    }
 }
 
 // Configure project's dependencies
@@ -131,17 +138,6 @@ intellijPlatform {
     pluginVerification {
         ides {
             recommended()
-            // `recommended()` only resolves *released* IDEs, so while 2026.3 is EAP-only it
-            // leaves the whole 263 branch — the top of our compatibility range — unverified.
-            // Select the latest 263 EAP explicitly rather than pinning one build, so CI keeps
-            // working as EAPs are superseded and withdrawn. Drop this block once 2026.3 ships
-            // and `recommended()` covers 263 on its own.
-            select {
-                types = listOf(IntelliJPlatformType.IntellijIdeaUltimate)
-                channels = listOf(ProductRelease.Channel.EAP)
-                sinceBuild = "263"
-                untilBuild = "263.*"
-            }
         }
     }
 }
