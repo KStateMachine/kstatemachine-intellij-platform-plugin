@@ -14,11 +14,13 @@ class StreamHandlerTest {
     private val registry = SessionRegistry()
     private val sent = mutableListOf<TraceRecord>()
     private var closedWith: String? = null
+    private val incompatible = mutableListOf<Pair<String, String>>()
     private val handler = StreamHandler(
         registry,
         WelcomeRecord(TRACE_FORMAT_VERSION, serverName = "test"),
         send = { sent += decodeRecords(it.lines()) },
         close = { closedWith = it },
+        onIncompatible = { app, message -> incompatible += app to message },
     )
 
     private fun frame(vararg records: TraceRecord) = handler.onFrame(LiveProtocol.encodeFrame(records.toList()))
@@ -29,6 +31,7 @@ class StreamHandlerTest {
         sent.single().shouldBeInstanceOf<WelcomeRecord>().v shouldBe TRACE_FORMAT_VERSION
         closedWith shouldBe null
         registry.sessions().single().status shouldBe SessionStatus.Connected
+        incompatible.shouldBeEmpty()
     }
 
     @Test
@@ -49,6 +52,7 @@ class StreamHandlerTest {
         closedWith shouldBe reject.reason
         val status = registry.sessions().single().status.shouldBeInstanceOf<SessionStatus.Incompatible>()
         status.message shouldBe reject.hint
+        incompatible shouldBe listOf("new app" to reject.hint) // shown to the user as a notification
     }
 
     @Test

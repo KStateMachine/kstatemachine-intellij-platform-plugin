@@ -91,6 +91,7 @@
                     key="toolwindow.stripe.KStateMachine"/>
         <codeInsight.lineMarkerProvider language="kotlin"
                                         implementationClass="com.github.nsk90.kstatemachineintellijplatformplugin.psi.StateMachineLineMarkerProvider"/>
+        <notificationGroup id="KStateMachine Live Inspector" displayType="BALLOON" key="live.notification.group"/>
         <postStartupActivity implementation="com.github.nsk90.kstatemachineintellijplatformplugin.live.LiveInspectorStartup"/>
         <applicationConfigurable parentId="tools"
                                  instance="com.github.nsk90.kstatemachineintellijplatformplugin.live.LiveInspectorConfigurable"

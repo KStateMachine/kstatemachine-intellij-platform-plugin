@@ -29,12 +29,15 @@ sealed interface ServerStatus {
  * Listens on the loopback address only, and refuses connections from web pages (requests with an `Origin` header).
  * Each connection is one session in [registry].
  *
- * Callbacks come on the server's own threads; [onStatus] is called on them too.
+ * Callbacks come on the server's own threads; [onStatus] and [onIncompatible] are called on them too.
+ *
+ * @param onIncompatible an app was rejected because this plugin cannot read its trace format, see [StreamHandler]
  */
 class LiveTraceServer(
     port: Int,
     private val registry: SessionRegistry,
     private val welcome: WelcomeRecord,
+    private val onIncompatible: (appName: String, message: String) -> Unit = { _, _ -> },
     private val onStatus: (ServerStatus) -> Unit,
 ) : WebSocketServer(InetSocketAddress(InetAddress.getLoopbackAddress(), port)) {
     private val requestedPort = port
@@ -59,7 +62,13 @@ class LiveTraceServer(
 
     override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {
         conn.setAttachment(
-            StreamHandler(registry, welcome, send = { conn.send(it) }, close = { conn.close(CloseFrame.NORMAL, it) })
+            StreamHandler(
+                registry,
+                welcome,
+                send = { conn.send(it) },
+                close = { conn.close(CloseFrame.NORMAL, it) },
+                onIncompatible = onIncompatible,
+            )
         )
     }
 

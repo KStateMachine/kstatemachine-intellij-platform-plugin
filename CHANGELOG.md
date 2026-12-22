@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- Live tab: running apps that use `kstatemachine-inspector` (KStateMachine 0.41.0 or newer) stream the traces of
+  their machines to the IDE. The tab lists the apps and their machines with the active states, and a log of what each
+  machine does: transitions with their entered and exited states, ignored, pending and deferred events, restarts and
+  missing records. Selecting a log entry shows its details.
+- Saving a live session as a `.ksmtrace` file and opening trace files written by the library.
+- Settings | Tools | KStateMachine Live Inspector: turning the server off, its port (default 7381), how many log
+  entries are kept per machine and how many ended machines per session.
+- A notification when an app uses a trace format this plugin version cannot read, with what to update.
+
 ## [0.4.0] - 2026-09-22
 
 ### Added

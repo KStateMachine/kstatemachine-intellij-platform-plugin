@@ -10,12 +10,14 @@ import ru.nsk.kstatemachine.trace.format.*
  *
  * @param send sends the text of a frame to the client
  * @param close closes the connection, after what was sent
+ * @param onIncompatible an app with a trace format this plugin cannot read was rejected, with the hint for the user
  */
 class StreamHandler(
     private val registry: SessionRegistry,
     private val welcome: WelcomeRecord,
     private val send: (String) -> Unit,
     private val close: (reason: String) -> Unit,
+    private val onIncompatible: (appName: String, message: String) -> Unit = { _, _ -> },
 ) {
     private var sessionId: Long? = null
     private var isClosed = false
@@ -56,14 +58,16 @@ class StreamHandler(
                 send(LiveProtocol.encodeFrame(listOf(welcome)))
             }
             is Compatibility.Incompatible -> {
+                val title = hello.appName ?: SessionRegistry.DEFAULT_APP_TITLE
                 registry.openIncompatibleSession(
-                    title = hello.appName ?: SessionRegistry.DEFAULT_APP_TITLE,
+                    title = title,
                     platform = hello.platform,
                     libraryVersion = hello.libraryVersion,
                     message = compatibility.message,
                     pid = hello.pid,
                 )
                 reject(RejectRecord("incompatible trace format", supportedRange(), compatibility.message))
+                onIncompatible(title, compatibility.message)
             }
         }
     }

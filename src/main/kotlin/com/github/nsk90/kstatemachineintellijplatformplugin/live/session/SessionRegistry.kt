@@ -144,7 +144,12 @@ class SessionRegistry(
 
         fun onLine(line: DecodedLine, maxActions: Int, maxEnded: Int) {
             when (line) {
-                is DecodedLine.Record -> onRecord(line.record, maxActions, maxEnded)
+                is DecodedLine.Record -> try {
+                    onRecord(line.record, maxActions, maxEnded)
+                } catch (e: RuntimeException) {
+                    // a record this code does not expect must not lose the records after it
+                    addMarker(Marker(MarkerKind.MALFORMED, "Record #${(line.record as? MachineRecord)?.seq} could not be processed: $e"))
+                }
                 is DecodedLine.Unknown -> addMarker(Marker(MarkerKind.UNKNOWN_RECORD, "Unknown record type '${line.type}'"))
                 is DecodedLine.Malformed -> addMarker(Marker(MarkerKind.MALFORMED, "Unreadable line: ${line.error}"))
             }
@@ -316,10 +321,13 @@ class SessionRegistry(
                 is StateFinishedRecord -> inTransition(record.transition, record)
                 is TransitionCompleteRecord -> {
                     inTransition(record.transition, record)
-                    val current = checkNotNull(open)
-                    current.active = record.active
                     active.replaceWith(record.active)
-                    open = null
+                    // an outer machine's transition joins the open action of this machine, but does not complete it
+                    val current = open
+                    if (current != null && current.transition == record.transition) {
+                        current.active = record.active
+                        open = null
+                    }
                 }
                 is ChoiceResolvedRecord -> open?.let {
                     it.records += record
