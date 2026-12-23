@@ -6,16 +6,19 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 
 private const val PLAYGROUND_TAB_INDEX = 2
+private const val LIVE_TAB_INDEX = 3
 
 /**
  * Returns the diagram source and syntax for whichever tab is currently visible:
  * - Playground tab → source text from the playground editor
  * - Diagram tab (or Structure tab) → source from the Diagram panel
+ * - Live tab → nothing, it has no diagram source
  *
  * Returns null when the active tab has no content yet.
  */
 internal fun activeSourceAndSyntax(project: Project): Pair<String, DiagramSyntax>? {
     val service = project.service<StateMachineViewService>()
+    if (service.activeTabIndex == LIVE_TAB_INDEX) return null
     return if (service.activeTabIndex == PLAYGROUND_TAB_INDEX) {
         val pg = service.playgroundPanel ?: return null
         val src = pg.currentSource ?: return null
@@ -33,6 +36,7 @@ internal fun activeSourceAndSyntax(project: Project): Pair<String, DiagramSyntax
  */
 internal fun activeSvg(project: Project): String? {
     val service = project.service<StateMachineViewService>()
+    if (service.activeTabIndex == LIVE_TAB_INDEX) return null
     return if (service.activeTabIndex == PLAYGROUND_TAB_INDEX) {
         service.playgroundPanel?.currentSvg
     } else {

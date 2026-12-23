@@ -5,11 +5,16 @@ intelliJPlatform = "2.20.1"
 kotlin = "2.5.0"
 kover = "0.9.11"
 qodana = "2026.3.2"
+# live inspector
+kstatemachine = "0.41.0"
+javaWebSocket = "1.6.0"
 # test deps
 kotest = "6.2.7"
 junit = "4.13.2"
 
 [libraries]
+kstatemachine-trace-format = { module = "io.github.nsk90:kstatemachine-trace-format-jvm", version.ref = "kstatemachine" }
+java-websocket = { module = "org.java-websocket:Java-WebSocket", version.ref = "javaWebSocket" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 junit = { module = "junit:junit", version.ref = "junit" }
 

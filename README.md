@@ -33,6 +33,9 @@ see — and shows every state machine in the current file as both a navigable tr
 Click any tree node to jump to its declaration; move the editor caret and the tree selection follows. Gutter icons mark
 every `createStateMachine` / `state` / `transition` call. The diagram updates live as you type, and the PlantUML source
 can be copied or exported as SVG.
+
+The Live tab shows the state machines of a running app: add `kstatemachine-inspector` to its debug build, and the
+active states and a log of every transition and event stream into the IDE as they happen.
 <!-- Plugin description end -->
 
 > [!NOTE]
@@ -51,6 +54,9 @@ can be copied or exported as SVG.
 - Live, debounced refresh while typing
 - Copy PlantUML source / Export diagram as SVG
 - Open the current diagram in an online editor (plantuml.com / mermaid.live)
+- Live tab: the machines of running JVM and Android apps with their active states and an event log, streamed by
+  [`kstatemachine-inspector`](https://kstatemachine.github.io/kstatemachine/pages/inspector.html); save and open
+  `.ksmtrace` trace files
 
 ---
 
